@@ -1,0 +1,243 @@
+#!/bin/bash
+
+
+
+##### PLOT STRAIN TENSORS ######
+
+# ex. strain_vecs ps [ew, ns, dial, sndinvarnt] stations[optional]
+
+
+
+data='./helpers/strain_info.dat'
+tmp='./lv_gnss/lv_gnss_rg.txt'
+stafile="./lv_gnss/stadata/stagnss.lst"
+demfile='./helpers/lv_dem.dem'
+gradfile='./helpers/lv_grad'
+mapgrd='./helpers/map_grad'
+lvcpt='./lv_eqdata/lv_proj.cpt'
+strcpt='./helpers/str.cpt'
+histfault='../helpers/Historical.kml'
+quatfault='./helpers/Faults_lv_ge.kml'
+eqdata="./lv_eqdata/lv_eq07_25_2_10_clean_x.txt"
+
+gmt set MAP_FRAME_TYPE plain
+
+#set map extent
+xmin=-115.98
+xmax=-114.25
+ymin=35.90
+ymax=36.90
+
+
+gmt makecpt -Cgray -T-100/2200/20 -Z -D > $lvcpt
+gmt makecpt -Cpolar -T-10/20/1 -D -Z > $strcpt
+gmt grdgradient $demfile -G$mapgrd -A225 -Ne0.6 # create the gradient file for hillshade
+
+
+# Create grd for contour plots StraintoolPy resulting tensor invariants
+
+# awk -F' ' 'NR > 2 {print $2,$1,$15}' "$data" | gmt surface -R -I0.01 -G./helpers/strsurfx.grd
+# awk -F' ' 'NR > 2 {print $2,$1,$17}' "$data" | gmt surface -R -I0.01 -G./helpers/strsurfy.grd
+# awk -F' ' 'NR > 2 {print $2,$1,$23}' "$data" | gmt surface -R -I0.01 -G./helpers/str_dia.grd
+# awk -F' ' 'NR > 2 {print $2,$1,$25}' "$data" | gmt surface -R -I0.01 -G./helpers/str2_var.grd
+
+
+# Plot principal extensional axis
+
+
+
+
+if [[ "$1" == "pc" ]]; then
+    outfile="$1_str_plot"
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$15} $15<min{min=$15} $15>max{max=$15} END{print min }' "$data")
+    cmax=$(awk -F' ' 'NR==2{min=max=$15} $15<min{min=$15} $15>max{max=$15} END{print max }' "$data")
+    cmin2=$(awk -F' ' 'NR==2{min=max=$17} $17<min{min=$17} $17>max{max=$17} END{print min }' "$data")
+    cmax2=$(awk -F' ' 'NR==2{min=max=$17} $17<min{min=$17} $17>max{max=$17} END{print max }' "$data")
+    echo Plotting EW velocity component in ns/yr. max comp range between $cmin - $cmax - $cmin2 - $cmax2
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage -J -R $demfile -I$mapgrd -C$lvcpt -O -K >> $outfile #without illumination
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    awk -F' ' 'NR > 2 {print $2,$1,0,$17,$21+90}' "$data" | gmt psvelo -R -J -Sx.1c -W.1p,blue -A10p+e -Gblue -O -K >> $outfile
+    awk -F' ' 'NR > 2 {print $2,$1,$15,0,$21+90}' "$data" | gmt psvelo -R -J -Sx.1c -W.1p,red -A10p+e -red -O -K >> $outfile
+    sclx=$(echo $xmin+.2 | bc -l)
+    scly=$(echo $ymax-.2 | bc -l)
+    scltxt=$(echo $scly+.1 | bc -l)
+    scltxtx=$(echo $sclx+.15 | bc -l)
+    cmin=$(awk -F' ' 'NR==2{min=max=$15} $15<min{min=$15} $15>max{max=$15} END{print min+10 }' "$data")
+    cmin2=$(awk -F' ' 'NR==2{min=max=$17} $17<min{min=$17} $17>max{max=$17} END{print min+10 }' "$data")
+    echo "$sclx $scly 0 -$cmin  90" | gmt psvelo -R -J -Sx.1c -W1p,blue -A10p+e -Gred -O -K >> $outfile
+    echo "$sclx $scly $cmin2 0 90" | gmt psvelo -R -J -Sx.1c -W1p,red -A10p+e -Gblue -O -K >> $outfile
+    echo "$scltxtx  $scltxt 10 ns/yr" | gmt pstext -J -R -S -Ghotpink -O -K >> $outfile #
+    gmt psbasemap -R -J -Lg$sclx/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile # Plot N arrow
+
+fi
+
+# Plot ew
+
+if [[ "$1" == "ew" ]]; then
+    outfile="$1_str_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$3}' "$data" | gmt surface -R -I0.01 -G./helpers/strew.grd
+    ewgrd='./helpers/strew.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$3} $3<min{min=$3} $3>max{max=$3} END{print min-2 }' "$data")
+    cmax=$(awk -F' ' 'NR==2{min=max=$3} $3<min{min=$3} $3>max{max=$3} END{print max+2 }' "$data")
+    echo Plotting EW velocity component in mm/yr. range between $cmin" - "$cmax
+    gmt makecpt -Cpolar -T$cmin/$cmax/.01 -Z -D > $strcpt 
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $ewgrd -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Millimeters / Year" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+# Plot ns
+
+if [[ "$1" == "ns" ]]; then
+    outfile="$1_str_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$5}' "$data" | gmt surface -R -I0.01 -G./helpers/strns.grd
+    nsgrd='./helpers/strns.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$5} $5<min{min=$5} $5>max{max=$5} END{print min+0 }' "$data")
+    cmax=$(awk -F' ' 'NR==3{min=max=$5} $5<min{min=$5} $5>max{max=$5} END{print max+0 }' "$data")
+    echo Plotting NS velocity component in mm/yr. range between $cmin" - "$cmax
+    gmt makecpt -Cpolar -T$cmin/$cmax/.01 -Z -D > $strcpt 
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $nsgrd -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Millimeters / Year" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+# Plot maxcomp
+
+if [[ "$1" == "maxcomp" ]]; then
+    outfile="$1_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$11}' "$data" | gmt surface -R -I0.01 -G./helpers/maxc.grd
+    maxcgrd='./helpers/maxc.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$11} $11<min{min=$11} $11>max{max=$11} END{print min-2 }' "$data")
+    cmax=$(awk -F' ' 'NR==2{min=max=$11} $11<min{min=$11} $11>max{max=$11} END{print max+2 }' "$data")
+    echo Plotting max compression in nanostrain /yr. range between $cmin" - "$cmax
+    gmt makecpt -Cpolar -T$cmin/$cmax/.1 -Z -D > $strcpt
+    gmt psbasemap -JM7i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $maxcgrd -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Nanostrain" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+#Plot maxext
+
+if [[ "$1" == "maxext" ]]; then
+    outfile="$1_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$9}' "$data" | gmt surface -R -I0.01 -G./helpers/maxext.grd
+    maxext='./helpers/maxext.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$9} $9<min{min=$9} $9>max{max=$9} END{print min-2 }' "$data")
+    cmax=$(awk -F' ' 'NR==2{min=max=$9} $9<min{min=$9} $9>max{max=$9} END{print max+2 }' "$data")
+    echo Plotting max compression in nanostrain /yr. range between $cmin" - "$cmax
+    gmt makecpt -Cpolar -T$cmin/$cmax/.1 -Z -D > $strcpt
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $maxext -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Nanostrain" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+
+# Plot dial
+
+if [[ "$1" == "dial" ]]; then
+    outfile="$1_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$23}' "$data" | gmt surface -R -I0.01 -G./helpers/dial.grd
+    diagrd='./helpers/dial.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$23} $23<min{min=$23} $23>max{max=$23} END{print min-2 }' "$data")
+    echo $cmin
+    cmax=$(awk -F' ' 'NR==2{min=max=$23} $23<min{min=$23} $23>max{max=$23} END{print max+2 }' "$data")
+    echo Plotting max extension in nanostrain /yr. range between $cmin" - "$cmax
+    gmt makecpt -Cpolar -T$cmin/$cmax/.1 -Z -D > $strcpt
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $diagrd -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Nanostrain" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+# Plot second invarient
+
+
+if [[ "$1" == "sndinvrnt" ]]; then
+    outfile="$1_plot"
+    awk -F' ' 'NR > 2 {print $2,$1,$25}' "$data" | gmt surface -R -I0.01 -G./helpers/sndinvrnt.grd
+    sndinvrgrd='./helpers/sndinvrnt.grd'
+    strcpt="$1_"
+    cmin=$(awk -F' ' 'NR==2{min=max=$25} $25<min{min=$25} $25>max{max=$25} END{print min-2 }' "$data")
+    cmax=$(awk -F' ' 'NR==2{min=max=$25} $25<min{min=$25} $25>max{max=$25} END{print max+2 }' "$data")
+    echo Plotting second invariant in nanostrain /yr. range between $cmin" - "$cmax
+    gmt makecpt -Cturbo -T$cmin/$cmax/1 -Z -D > $strcpt
+    gmt psbasemap -JM6i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -K > $outfile
+    gmt grdimage $sndinvrgrd -R -J -C$strcpt -Q -t10 -O -K >> $outfile
+    awk -F' ' '{ print $1" "$2 }' "$eqdata" | gmt psxy -J -R -Sc0.1i -Ggreen -O -K >> $outfile
+    gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+    gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile
+    gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin,yellow -Gyellow -O -K >> $outfile
+    gmt grdcontour $demfile -R -J -C50 -Wthinnest,black -O -K >> "$outfile"
+    gmt psscale -C$strcpt -Dx8c/-.8c+w12c/0.3c+jTC+h -Bxaf+l"Nanostrain" -By+l1e-9m -O -K >> $outfile
+    gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+    echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -J -R -W4p,black -Gblack -Sv1.1c+e -O -K >> $outfile
+fi
+
+# check for station plotting argument
+
+if [[ "$2" == "stations" ]]; then
+
+    echo Plotting stations
+
+    while read -r line; do 
+
+        sta=$(echo $line | awk -F' ' '{ print $1 }') 
+        lon=$(echo $line | awk -F' ' '{ print $2 }')
+        lat=$(echo $line | awk -F' ' '{ print $3 }')
+
+        echo "$sta"
+
+
+        echo "$lon $lat $sta" | gmt pstext -J -R -Sx.05i -Ghotpink -O -K >> $outfile
+
+    done < $stafile
+
+fi
+
+ps2pdf $outfile $outfile.pdf
+open -a Preview.app $outfile.pdf

@@ -1,0 +1,105 @@
+#!/bin/bash
+
+
+
+######################### PLOT VELOCITY VECTORS FOR STATION LIST#####################################
+######################### and set up strain analysis via StraintoolPY #########################
+
+# Upload files
+
+stafile="./lv_gnss/stadata/stagnss.lst"
+outfile='./lv_gnss/stadata/outputs/reg.test.tmp'
+demfile='./helpers/lv_dem.dem'
+gradfile='./helpers/lv_grad'
+lvcpt='./lv_eqdata/lv_proj.cpt'
+histfault='../mod4/Historical.kml'
+quatfault='./helpers/Faults_lv_ge.kml'
+
+# House Keeping 
+
+# rm ./helpers/lv_straintool.dat  # removes the old strain tool sta list
+gmt makecpt -Cdem2 -T-100/2200/20 -Z -D > $lvcpt # make a color palet
+gmt grdgradient $demfile -G$gradfile -A225 -Ne0.6 # create the gradient file for hillshade
+
+
+# Set Map limits 
+
+xmin=-115.98
+xmax=-114.25
+ymin=35.90
+ymax=37.10
+
+# Create basemap
+
+gmt psbasemap -JM6.5i -R$xmin/$xmax/$ymin/$ymax -BWeSn -Bxya1f0.5 -P -K > $outfile
+
+gmt grdimage -J -R $demfile -I$gradfile -C$lvcpt -O -K >> $outfile #without illumination
+
+gmt pscoast -J -R -BWeSn -Bxya1f0.5 -Wthin -I1/hotpink -N1/thick,-- -N2/thinner,red -Dh -Slightblue -O -K >> $outfile
+
+gmt kml2gmt $histfault | gmt psxy -R -J -Wthin -Gred -O -K >> $outfile # plot historical faults
+gmt kml2gmt $quatfault | gmt psxy -R -J -Wthin -Gblack -O -K >> $outfile # plot quarteranary faults
+gmt psbasemap -R -J -Lg$(echo $xmin+.3 | bc -l)/$(echo $ymin+.2 | bc -l)+w25+u -O -K >> $outfile # Plot scale
+echo "$(echo $xmin+.4 | bc -l) $(echo $ymin+.1 | bc -l) 90 2.2" | gmt psxy -SV0.3i+e -W1p,black -Gblack -O -K >> $outfile
+# echo "$scltxtx  $scltxt 10 ns/yr" | gmt pstext -J -R -S -Ghotpink -O -K >> $outfile
+
+
+# Plot station and data
+
+while read -r line; do
+
+        
+        # set station
+        sta=$(echo $line | awk -F' ' '{ print $1 }')
+        lon=$(echo $line | awk -F' ' '{ print $2 }')
+        lat=$(echo $line | awk -F' ' '{ print $3 }')
+        
+
+        echo $sta " horizontal velocity vector calculation"
+
+        ######## set vectors via liniar regression
+
+        Ve=$(gmt regress "./lv_gnss/stadata/$sta.E.clean" -Fp -o5,8 | awk -F'\t' '{print $1 * 1000}')  # easterly vector
+        Vn=$(gmt regress "./lv_gnss/stadata/$sta.N.clean" -Fp -o5,8 | awk -F'\t' '{print $1 * 1000}')  # northerly vector  
+        sigmaVe=$(gmt regress "./lv_gnss/stadata/$sta.E.clean" -Fp -o5,8 | awk -F'\t' '{print $2 * 1000}') # std E
+        sigmaVn=$(gmt regress "./lv_gnss/stadata/$sta.N.clean" -Fp -o5,8 | awk -F'\t' '{print $2 * 1000}')  # std N
+        sne=$( gmt math ./lv_gnss/stadata/$sta.E.clean ./lv_gnss/stadata/$sta.N.clean -i1 CORRCOEFF = | awk 'NR==1 {print $1}')  # correlation coeff
+        tsminmax=$(awk -F' ' 'NR==1{min=max=$1} $1<min{min=$1} $1>max{max=$1} END{print min" "max}' "./lv_gnss/stadata/$sta.N.clean") # minimum and maximum of the time span
+        tspan=$(echo $tsminmax | awk -F' ' '{ print $2-$1}') # setting timespan
+
+        # echo "$sta $lon $lat $Ve $Vn $sigmaVe $sigmaVn $sne $tspan" >> ./helpers/lv_straintool.dat # creating datafile in Straintoolpy 
+        
+
+        ######### Computing velocity vector
+
+        v1=$(echo "sqrt($Ve^2 + $Vn^2)" | bc -l ) # pythagaras for resulting vector
+
+        th1=$(awk -v vx="$Ve" -v vy="$Vn" 'BEGIN { 
+            pi = 4 * atan2(1, 1)
+            az = atan2(vx, vy) * 180.0 / pi   
+            if (az < 0) az += 360       
+            print az
+        }') # angle of the resulting vector
+
+        L=$(echo "$v1 * 1" | bc -l) # vector length
+
+        # echo "$sta $lon $lat $Ve $Vn $sigmaVe $sigmaVn $sne $tspan $v1 $th1" >> ./helpers/strain_meas.dat
+        echo $sta" vector vel (mm/yr) & theta:"$v1","$th1"; vector map length:"$L"." # print stats to terminal
+
+        ###### Plot vecs
+
+        echo "$lon $lat $th1 $L" | gmt psxy -R -J -SV0.3i+e -W1p,black -Gblack -O -K >> $outfile # plot vector
+        echo "$lon $lat" | gmt psxy -J -R -Sx.5i -Ghotpink -O -K >> $outfile # plot station
+        echo "$lon $lat $sta" | gmt pstext -J -R -Sx.5i -Ghotpink -O -K >> $outfile # plot station label
+
+done < $stafile
+
+
+######## Post plot procedure
+
+echo showpage >> $outfile # close the ps
+echo end >> $outfile # end the ps
+
+ps2pdf $outfile $outfile.pdf # make readable for viewing
+
+open $outfile.pdf # open with default pdf reader

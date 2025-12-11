@@ -1,0 +1,28 @@
+#!/bin/bash
+
+############### Download UNLV Magnet hosted station based on a gnss station list ###############
+
+infile="./stagnss.lst" # set station list; can be one column with station names, no need for locations. That will be populated later.
+
+while read -r line; do
+    
+    sta=$(echo $line | awk -F' ' '{print $1}') # set station
+
+    echo Beginning download for station $sta
+
+    curl https://geodesy.unr.edu/gps_timeseries/IGS20/tenv3/NA/$sta.NA.tenv3 > ./lv_gnss/stadata/$sta.NA.tenv3 # DL gnss from UNR gnss data repository
+
+    awk -F' ' 'NR==2 {print $1" "$22" "$21 }' "./lv_gnss/stadata/$sta.NA.tenv3"  >> ./lv_gnss/stadata/stagnss.lst # update station list with gps locations
+
+    awk -F' ' 'NR>1 {$1="";$2=""; print $0 }' ./lv_gnss/stadata/$sta.NA.tenv3 > ./lv_gnss/stadata/$sta.data.txt # reformat gnss data
+    
+
+    ###### Filter E,N and V gnss components with a moving average and create resulting file
+
+    gmt filter1d "./lv_gnss/stadata/$sta.data.txt" -Fm1 -i0,6 > ./lv_gnss/stadata/$sta.E.clean
+    gmt filter1d "./lv_gnss/stadata/$sta.data.txt" -Fm1 -i0,8 > ./lv_gnss/stadata/$sta.N.clean
+    gmt filter1d "./lv_gnss/stadata/$sta.data.txt" -Fm1 -i0,10 > ./lv_gnss/stadata/$sta.V.clean
+
+
+
+done < $infile

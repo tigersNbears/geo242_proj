@@ -1,0 +1,70 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{natbib}
+
+\begin{document}
+
+\title{Establishing a GNSS velocity vector estimation routine for a strain invariant analysis of the Las Vegas Basin}
+\author{Delton Samuel}
+\date{12/11/2025}
+\maketitle
+
+\begin{abstract}
+    Estimating GNSS (Global Navigation Satellite System) velocity vectors from GNSS measurements is a key step toward understanding crustal deformation. Furthermore, these measurements provide insight into deformation trends that may be observed in geophysical and geomorphological studies targeting the basin and the lithosphere. Though these standalone direct measurements are substantial on several scales, further computation can reveal the crustal strain state beneath the GNSS network. As a geophysicist studying crustal boundaries, it may be wise to develop a streamlined routine to produce these estimates quickly. In this report, I will demonstrate a workflow for calculating strain vectors for a Magnet GNSS network established around the Las Vegas Valley Basin and confining range. These estimates are further calculated using StrainTool, a Python program that computes strain tensors, providing insight into strain trends for analysis \cite{straintool}. 
+\end{abstract}
+
+\section{Introduction}
+    The Las Vegas Valley Basin (LVVB) is described as a pull-apart basin with a vast fault network \citep{langenheim1997}. The basin geometry is significantly influenced by the throughgoing dextral Las Vegas Valley shear zone (LVVSZ) and the sinistral Lake Mead fault system (LMFS). It is characterized by confining high-angle normal and strike-slip faults to the east and west \citep{lagenheim2001}. To the east, the Frenchman Fault (FMF) network of normal faults trends SE to SW, on average dipping 63º SW, bounding the east confining Frenchman Block (FMB) \citep{eaton2012}. The Spring Block bound the west side of the basin due to a Mesozoic-age thrust \citep{wernicke1990}. In contrast to the normal-faulting structural nature of the FMB, the Spring Mountain is said to remain rigid despite the LVVSZ's extensional influence in the region. To better understand the regional-scale tectonic strain on this system, I will calculate velocity vectors for 29 GNSS stations across the LVVB and confining range. I will describe a workflow that uses a combination of simple bash scripting, integrated with Generic Mapping Tools, and the established Python package StrainTool to calculate strain tensors and invariants derived from the computed velocity vectors and their locations \citep{anastasiou2018}. I will use the results to describe the influence of regional-scale tectonics on the LVVB structural network.
+
+\section{Methods}
+
+\subsection{Data}
+    I selected 29 stations from the Magnet network \citep{blewitt1018} based on their distribution from the center of the LVVB and recording periods greater than two years. Most of the stations are located within the basin, with some extending into the LMFS and the Spring Mountains. I downloaded the 24-hour final solution NA-referenced data that includes the Easting and Northing measurements used to calculate vector components. The time span between the stations of the data set ranges from 2001 to 2025. 
+
+\subsection{GNSS velocity vectors}
+    Using GNSS stations to compute velocity vectors is key in quantifying and constraining large scale crustal deformation. These relative measurements are often used to parameterize deformation analysis \citep{shen2015}. Messy GNSS data must undergo careful quality control to ensure data quality. To estimate vector components, I first perform a quality control step to remove large jumps caused by operational issues. These jumps affect the overall trend and could introduce errors in velocity estimates that propagate throughout the strain analysis. I compute a 60-day moving average to smooth the seasonal trend and remove outliers \citep{rajner2017}. Once these outliers are removed, we proceed to calculate the linear regression of the time series to derive the component measurement in mm/yr and the sigma estimate. The correlation coefficient between the Easting and Northing components is also computed using GMT. This is performed for each station, recording each estimation for later calculation of the network's strain tensors
+
+\subsection{Strain tensors calculations}
+    I use the StrainTool package in Python to compute strain tensor parameters at locations on Earth's surface using three or more stations \citep{straintool}. StrainTool uses a sophisticated least squares approach to estimate the strain tensor components, including the displacement vectors and rotation at a point on Earth, using three or more stations. A covariance matrix is added to establish a distance dependent weighting function derived from station to station distance \citep{shen2015}. Using the computed strain tensor, we can calculate its invariants and principal components for further analysis. For the scope of this analysis, I will focus on the principal strain axis and the deformation intensity, or the second invariant. The significance of the principal strain access is that it allows us to understand the directionality of tectonic forces that deform the region \citep{eaton2012}. This is crucial for understanding the larger role regional tectonics plays in deformation patterns in the area.
+
+\section{Results}
+    Velocity vectors were calculated for each of the 29 stations. Using the computed velocity vectors, I solved for the strain tensors, determined the principal strain axes, and calculated the second invariant to estimate deformation trends in the GNSS network. Uncertainty estimates were also calculated to establish a more complete data set.
+
+\subsection{Velocity vectors}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{vel_vecs.png}
+    \caption{Velocity Vectors form NA reference frame}
+    \label{fig:velvec}
+\end{figure}
+    The computed velocity vectors range from 1.36 to 4.27 mm/yr, trending NW relative to the NA plate, with the highest velocities in the east near the LMFS at station NVCO. The lowest velocities are in the LVVB at station SNOE. The average velocity in the network is  3.29 mm/yr (figure \ref{fig:velvec}). 
+
+\subsection{Principal strain axis}
+    The computed principal strain was computed for the network, showing high compressive stress in the NW of the map near the inferred LVVSZ (figure \ref{fig:prin_ax}). Extensional strain increases to the east. Overall, the strain trend decreases in the basin, where extensional forces still dominate near the FMB but at lower magnitudes than in the LMFS. Directional trends in the results indicate a NW trending principal extension axis. 
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{prin_ax.png}
+    \caption{Calculated principal extensional axis field}
+    \label{fig:prin_ax}
+\end{figure}
+\subsection{Overall deformation}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{over_def.png}
+    \caption{Overall deformation}
+    \label{fig:over_def}
+\end{figure}
+    To better understand the overall deformation of the region relative to the LVVB, I computed the 2nd invariant using the east, north, and shear components. The results show a high strain trend near the LMFS, exceeding 30 nanostrain/yr. Other notable high strain regions are in the north along the NW trending LVVSZ and within the LVVB\ref{fig:over_def}. To the west, near the spring mountains, nanostrain trends decrease significantly to near 0. 
+
+\section{Insight}
+    A quick estimation of GNSS stations provides promising insights into the regional tectonic influence on the LVVB. Developing a quick way to access GNSS data is advantageous for structural insight into basin structure and other geophysical structural analysis \citep{reitman2021}. You gain a quick in situ observation of a region's tectonic movement. If station coverage allows and when paired with other strain estimation programs that use GNSS velocity vectors as parameters, a more robust study can be carried out.
+    This preliminary study provided quick insight into the strain environment. The largest extensional axis lies to the east, near the LMFS. NW striking extension is parallel to the east to northeast striking LMFS. The magnitude of extension in the Spring Mountains is far lower than surrounding estimates, suggesting a rigid block that resisted the LVVB's extensional history. Compressional forces dominate near the dextral LVVSZ. These measurements could provide insight into the formation of topography in the northern end of the study area. The GNSS network reveals a region dominated by extensional forces, further substantiating the basin's extensional origin. 
+    The overall deformation pattern is strongest in the LMFS. Now slowed to ~10 mm/year of slip, the LMFS is known for its active past with oblique left lateral slip of 20-30 mm/yr during the Miocene \citep{eaton2012}. High deformation is observed in the north east near the LVVSZ, where the deformation pattern complements the geometry of the structures. The LVVB is influenced by these forces, revealing high deformation patterns within the basin \citep{langenheim1997}. Structurally, the Las Vegas basin is bounded by normal faults with normal faulting identified throughout the basin. These features also align with the principal extensional axis.
+    Overall, establishing a quick routine for observing strain rates in a region is helpful for guiding geophysical hypotheses. For example, if deformation is high around the LVVB while it remains relatively low deformation values, could there be evidence of structural accommodation at depth? This, and many other questions, can be addressed through the establishment of such a routine. If I had more time to conduct a complete analysis, I would focus on uncertainties in the velocity field to better constrain deformation trends. Furthermore, I would corroborate my results with seismic and gravity data to describe a more robust characterization of the basin's structure. I was limited to station coverage that offered higher resolution.
+
+
+\bibliographystyle{gji}
+\bibliography{lv_gnss.bib}
+
+\end{document}

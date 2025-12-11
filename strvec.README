@@ -1,0 +1,25 @@
+
+This code is inteded to measure velocity components of GNSS station that would further be used to solve for strain parmaters.
+
+
+
+codes:
+
+1. dlgnss- downloads gnss file with a station file that you establish, 1 column file with 1 GNSS station name per row.
+opt. plot_gnss_ts- stand alone plot that plots the download timeseries for each plot
+opt. clean_gnss_ts- cleans specific gnss time series on fixed logic based on badsta.lst file. Modify if needed.
+2.vel_vecs- Calculate and plot GPS vectors; compiles values into a readable format for Straintool
+3.strain_vecs- plots strain tensors and invarients for srain_info.data (Straintool output)
+                strain_vecs ps = plots principal strain
+                            scndinvrnt= plots total deformation intensity
+
+ 
+
+files:
+
+final maps
+dem 
+gradient dem 
+color palet 
+historical faults - usgs
+quarternary faults - usgs
